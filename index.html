@@ -85,8 +85,14 @@
     letter-spacing: 0.09em;
     transform: rotate(-1.4deg);
     border-radius: 3px;
-    margin: 20px 0 26px;
+    margin: 20px 6px 26px 0;
   }
+  .period-stamp {
+    border-color: var(--stamp);
+    color: var(--stamp);
+    transform: rotate(1.1deg);
+  }
+  .stamp-row { display: flex; flex-wrap: wrap; align-items: flex-start; }
 
   .boundary-panel {
     border: 1.5px dashed var(--muted);
@@ -109,14 +115,14 @@
   }
   .stage {
     flex: 1 1 0;
-    min-width: 88px;
+    min-width: 66px;
     border: 1.5px solid var(--line);
     background: var(--paper-card);
-    padding: 10px 6px;
+    padding: 10px 4px;
     text-align: center;
-    font-size: 0.76rem;
+    font-size: 0.68rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     color: var(--muted);
     border-radius: 3px;
     transition: color 0.2s, border-color 0.2s, background 0.2s;
@@ -199,6 +205,44 @@
     cursor: pointer;
   }
   .option-row input { accent-color: var(--pine); width: 15px; height: 15px; flex-shrink: 0; }
+
+  .period-selector { margin: 18px 0 4px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 4px; background: var(--paper-card); }
+  .period-selector .period-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .radio-row { display: flex; align-items: center; gap: 9px; margin: 8px 0; font-size: 0.84rem; cursor: pointer; }
+  .radio-row input { accent-color: var(--pine); width: 15px; height: 15px; flex-shrink: 0; }
+  .date-range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0 2px 24px;
+    flex-wrap: wrap;
+  }
+  .date-range-row input[type="date"] {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    padding: 8px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+    color-scheme: light;
+  }
+  .date-range-row .date-to { color: var(--muted); font-size: 0.78rem; }
+  .period-error { color: var(--stamp); font-size: 0.78rem; margin: 10px 0 0 24px; }
+
+  .convert-summary {
+    font-size: 0.82rem;
+    color: var(--ink);
+    margin: 18px 0 0;
+    font-weight: 700;
+  }
+  .convert-summary .arrow-glyph { color: var(--pine); }
 
   .engine-note {
     color: var(--muted);
@@ -284,19 +328,24 @@
 
       <header class="masthead">
         <h1>MBOX <span class="arrow-glyph">→</span> TXT</h1>
-        <p class="tagline">Turns an email archive into readable text. Runs entirely in this browser tab.</p>
+        <p class="tagline">Converts an email archive to readable text — all of it, or just a period you choose. Runs entirely in this browser tab.</p>
       </header>
 
-      <div class="stamp">100% LOCAL — NOTHING IS UPLOADED</div>
+      <div class="stamp-row">
+        <div class="stamp">100% LOCAL — NOTHING IS UPLOADED</div>
+        <div class="stamp period-stamp" id="periodStamp">PERIOD: WHOLE ARCHIVE</div>
+      </div>
 
       <section class="boundary-panel">
         <div class="boundary-label">◈ Your device — everything below happens here</div>
         <div class="pipeline">
           <div class="stage" data-stage="read">1 READ</div>
           <div class="arrow">→</div>
-          <div class="stage" data-stage="decode">2 DECODE</div>
+          <div class="stage" data-stage="filter">2 FILTER</div>
           <div class="arrow">→</div>
-          <div class="stage" data-stage="write">3 WRITE</div>
+          <div class="stage" data-stage="decode">3 DECODE</div>
+          <div class="arrow">→</div>
+          <div class="stage" data-stage="write">4 WRITE</div>
         </div>
         <div class="tear-line" aria-hidden="true">
           <span class="dash"></span>
@@ -316,18 +365,38 @@
         <div class="file-info" id="fileInfo" hidden>
           <div class="manifest-line"><span>FILE</span><span id="fileNameOut"></span></div>
           <div class="manifest-line"><span>SIZE</span><span id="fileSizeOut"></span></div>
+
+          <div class="period-selector">
+            <div class="period-label">PERIOD</div>
+            <label class="radio-row">
+              <input type="radio" name="periodMode" value="whole" id="modeWhole" checked />
+              <span>Whole archive — every message</span>
+            </label>
+            <label class="radio-row">
+              <input type="radio" name="periodMode" value="custom" id="modeCustom" />
+              <span>Custom period — pick dates</span>
+            </label>
+            <div class="date-range-row" id="dateRangeRow" hidden>
+              <input type="date" id="startDate" value="2026-03-01" />
+              <span class="date-to">to</span>
+              <input type="date" id="endDate" value="2026-08-31" />
+            </div>
+            <p class="period-error" id="periodError" hidden></p>
+          </div>
+
           <label class="option-row">
             <input type="checkbox" id="includeAllHeaders" />
             <span>Include full raw headers for each message</span>
           </label>
           <p class="engine-note" id="engineNote"></p>
+          <p class="convert-summary" id="convertSummary"></p>
           <button type="button" id="convertBtn" class="primary-btn big-btn">CONVERT</button>
         </div>
       </section>
 
       <section id="view-progress" class="view" hidden>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-        <p class="progress-stats" id="progressStats">0 B / 0 B · 0 messages</p>
+        <p class="progress-stats" id="progressStats">0 B / 0 B · 0 of 0 in period</p>
         <pre class="log-window" id="logWindow"></pre>
         <button type="button" id="cancelBtn" class="secondary-btn">CANCEL</button>
       </section>
@@ -348,12 +417,15 @@
         <details>
           <summary>How this works</summary>
           <p>
-            This page reads your file in memory a few megabytes at a time and writes the converted
-            text either straight to a file you choose (Chrome or Edge on a computer) or to a normal
-            download (other browsers). No part of the file is ever sent anywhere — there is no
-            server behind this page, only the code running in this tab. Attachments are listed by
-            name and size rather than included, to keep the output readable. View this page's
-            source at any time to check for yourself.
+            This page reads your file in memory a few megabytes at a time. If you've chosen a custom
+            period, each message's date is checked against it (using your computer's local time)
+            before anything else is done with that message — messages outside the period are skipped
+            and never decoded or written out. Everything else is converted and written either straight
+            to a file you choose (Chrome or Edge on a computer) or to a normal download (other
+            browsers). No part of the file is ever sent anywhere — there is no server behind this
+            page, only the code running in this tab. Attachments are listed by name and size rather
+            than included, to keep the output readable. View this page's source at any time to check
+            for yourself.
           </p>
         </details>
       </footer>
@@ -447,6 +519,36 @@ function parseHeaders(block) {
 function getHeader(headers, name) {
   const found = headers.find(([k]) => k.toLowerCase() === name.toLowerCase());
   return found ? found[1] : "";
+}
+
+function parseFlexibleDate(str) {
+  if (!str) return null;
+  let d = new Date(str);
+  if (!isNaN(d.getTime())) return d;
+  const stripped = str.replace(/\([^)]*\)\s*$/, "").trim();
+  if (stripped !== str) {
+    d = new Date(stripped);
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+function extractMessageMeta(rawMessageText) {
+  const firstNL = rawMessageText.indexOf("\n");
+  const envelopeLine = firstNL === -1 ? rawMessageText : rawMessageText.slice(0, firstNL);
+  const rest = firstNL === -1 ? "" : rawMessageText.slice(firstNL + 1);
+
+  const headerMatch = rest.match(/\r?\n\r?\n/);
+  const headerBlock = headerMatch ? rest.slice(0, headerMatch.index) : rest;
+  const headers = parseHeaders(headerBlock);
+
+  let date = parseFlexibleDate(getHeader(headers, "Date"));
+  if (!date) {
+    const envMatch = envelopeLine.match(/^From\s+\S+\s+(.+)$/);
+    if (envMatch) date = parseFlexibleDate(envMatch[1]);
+  }
+  const subject = decodeRFC2047(getHeader(headers, "Subject"));
+  return { date, subject };
 }
 
 function decodeRFC2047(text) {
@@ -790,6 +892,85 @@ fileInput.addEventListener("change", () => {
   if (fileInput.files && fileInput.files[0]) selectFile(fileInput.files[0]);
 });
 
+// ---- Period selection (whole archive, or an arbitrary custom range) ----
+
+function parseDateInputLocal(value, endOfDay) {
+  if (!value) return null;
+  const parts = value.split("-");
+  if (parts.length !== 3) return null;
+  const y = Number(parts[0]);
+  const m = Number(parts[1]);
+  const d = Number(parts[2]);
+  if (!y || !m || !d) return null;
+  return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+function formatPeriodLabel(start, end) {
+  const opts = { year: "numeric", month: "short", day: "numeric" };
+  return start.toLocaleDateString(undefined, opts) + " – " + end.toLocaleDateString(undefined, opts);
+}
+
+function validatePeriod() {
+  const mode = document.querySelector('input[name="periodMode"]:checked').value;
+  if (mode === "whole") return { valid: true };
+  const startVal = document.getElementById("startDate").value;
+  const endVal = document.getElementById("endDate").value;
+  if (!startVal || !endVal) return { valid: false, message: "Pick both a start and end date." };
+  const start = parseDateInputLocal(startVal, false);
+  const end = parseDateInputLocal(endVal, true);
+  if (!start || !end) return { valid: false, message: "Pick both a start and end date." };
+  if (start > end) return { valid: false, message: "The start date must be before the end date." };
+  return { valid: true };
+}
+
+function getCurrentPeriod() {
+  const mode = document.querySelector('input[name="periodMode"]:checked').value;
+  if (mode === "whole") {
+    return { mode: "whole", start: null, end: null, label: "the whole archive" };
+  }
+  const startVal = document.getElementById("startDate").value;
+  const endVal = document.getElementById("endDate").value;
+  const start = parseDateInputLocal(startVal, false);
+  const end = parseDateInputLocal(endVal, true);
+  return { mode: "custom", start, end, startVal, endVal, label: start && end ? formatPeriodLabel(start, end) : "an invalid period" };
+}
+
+function shouldInclude(meta, period) {
+  if (period.mode === "whole") return true;
+  if (!meta.date || !period.start || !period.end) return false;
+  return meta.date >= period.start && meta.date <= period.end;
+}
+
+function updatePeriodUI() {
+  const mode = document.querySelector('input[name="periodMode"]:checked').value;
+  document.getElementById("dateRangeRow").hidden = mode !== "custom";
+
+  const validation = validatePeriod();
+  const errEl = document.getElementById("periodError");
+  errEl.hidden = validation.valid;
+  if (!validation.valid) errEl.textContent = validation.message;
+
+  const convertBtn = document.getElementById("convertBtn");
+  if (convertBtn) convertBtn.disabled = !validation.valid;
+
+  const period = getCurrentPeriod();
+  const stampEl = document.getElementById("periodStamp");
+  if (stampEl) {
+    stampEl.textContent = period.mode === "whole" ? "PERIOD: WHOLE ARCHIVE" : "PERIOD: " + period.label.toUpperCase();
+  }
+  const summaryEl = document.getElementById("convertSummary");
+  if (summaryEl) {
+    summaryEl.innerHTML = validation.valid
+      ? '<span class="arrow-glyph">→</span> Converting: ' + escapeHtml(period.label)
+      : "";
+  }
+}
+
+document.getElementById("modeWhole").addEventListener("change", updatePeriodUI);
+document.getElementById("modeCustom").addEventListener("change", updatePeriodUI);
+document.getElementById("startDate").addEventListener("change", updatePeriodUI);
+document.getElementById("endDate").addEventListener("change", updatePeriodUI);
+
 function selectFile(file) {
   selectedFile = file;
   document.getElementById("fileNameOut").textContent = file.name || "(unnamed file)";
@@ -802,6 +983,7 @@ function selectFile(file) {
       "This browser will hold the result in memory, then download it. For files this large, Chrome or Edge on a computer works best.";
   }
   document.getElementById("fileInfo").hidden = false;
+  updatePeriodUI();
 }
 
 function setView(name) {
@@ -810,27 +992,32 @@ function setView(name) {
   });
 }
 
+const stageEls = {
+  read: document.querySelector('.stage[data-stage="read"]'),
+  filter: document.querySelector('.stage[data-stage="filter"]'),
+  decode: document.querySelector('.stage[data-stage="decode"]'),
+  write: document.querySelector('.stage[data-stage="write"]'),
+};
 function setStage(name) {
-  ["read", "decode", "write"].forEach((s) => {
-    const el = document.querySelector('.stage[data-stage="' + s + '"]');
-    if (!el) return;
-    el.classList.toggle("active", s === name);
-  });
+  for (const key in stageEls) {
+    if (stageEls[key]) stageEls[key].classList.toggle("active", key === name);
+  }
 }
 
 function resetProgressUI() {
   document.getElementById("progressFill").style.width = "0%";
-  document.getElementById("progressStats").textContent = "0 B / 0 B · 0 messages";
+  document.getElementById("progressStats").textContent = "0 B / 0 B · 0 of 0 in period";
   document.getElementById("logWindow").textContent = "";
 }
 
-function updateProgress(offset, total, messageCount, startTime, recentLines) {
+function updateProgress(offset, total, messageCount, totalScanned, startTime, recentLines) {
   const pct = Math.min(100, Math.floor((offset / total) * 100));
   document.getElementById("progressFill").style.width = pct + "%";
   const elapsed = (Date.now() - startTime) / 1000;
   const rate = offset / Math.max(elapsed, 0.001);
   const remaining = rate > 0 ? (total - offset) / rate : 0;
-  let stats = formatBytes(offset) + " / " + formatBytes(total) + " · " + messageCount.toLocaleString() + " messages";
+  let stats =
+    formatBytes(offset) + " / " + formatBytes(total) + " · " + messageCount.toLocaleString() + " of " + totalScanned.toLocaleString() + " in period";
   if (pct < 100 && remaining > 2) stats += " · ~" + Math.ceil(remaining) + "s left";
   document.getElementById("progressStats").textContent = stats;
   const lw = document.getElementById("logWindow");
@@ -838,10 +1025,20 @@ function updateProgress(offset, total, messageCount, startTime, recentLines) {
   lw.scrollTop = lw.scrollHeight;
 }
 
-function pushLogLine(recentLines, messageCount, formatted) {
-  const subjMatch = formatted.match(/^Subject: (.*)$/m);
-  const subj = subjMatch ? subjMatch[1].slice(0, 46) : "";
-  recentLines.push(String(messageCount).padStart(6, "0") + "  " + subj.padEnd(46, " ") + "  OK");
+function formatDateShort(d) {
+  if (!d) return "undated   ";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
+function pushLogLine(recentLines, displayIndex, subject, msgDate, included) {
+  const dateStr = formatDateShort(msgDate);
+  const status = included ? "OK" : "SKIP";
+  const line =
+    String(displayIndex).padStart(6, "0") + "  " + dateStr + "  " + (subject || "").slice(0, 30).padEnd(30, " ") + "  " + status;
+  recentLines.push(line);
   if (recentLines.length > 14) recentLines.shift();
 }
 
@@ -849,18 +1046,36 @@ function showDone(info) {
   setView("done");
   const el = document.getElementById("doneStats");
   let html = "";
-  html += '<div class="manifest-line"><span>MESSAGES</span><span>' + info.messageCount.toLocaleString() + "</span></div>";
-  html +=
-    '<div class="manifest-line"><span>' +
-    (info.mode === "saved" ? "SAVED AS" : "DOWNLOADED AS") +
-    "</span><span>" +
-    escapeHtml(info.filename) +
-    "</span></div>";
-  if (info.size) {
-    html += '<div class="manifest-line"><span>OUTPUT SIZE</span><span>' + formatBytes(info.size) + "</span></div>";
+  html += '<div class="manifest-line"><span>CONVERTED</span><span>' + info.messageCount.toLocaleString() + "</span></div>";
+  html += '<div class="manifest-line"><span>TOTAL SCANNED</span><span>' + info.totalScanned.toLocaleString() + "</span></div>";
+  if (info.skippedOutOfRange) {
+    html +=
+      '<div class="manifest-line"><span>OUTSIDE PERIOD</span><span>' + info.skippedOutOfRange.toLocaleString() + "</span></div>";
   }
-  if (info.messageCount === 0) {
+  if (info.skippedUndated) {
+    html +=
+      '<div class="manifest-line"><span>UNDATED, SKIPPED</span><span>' + info.skippedUndated.toLocaleString() + "</span></div>";
+  }
+  if (info.messageCount > 0) {
+    html +=
+      '<div class="manifest-line"><span>' +
+      (info.mode === "saved" ? "SAVED AS" : "DOWNLOADED AS") +
+      "</span><span>" +
+      escapeHtml(info.filename) +
+      "</span></div>";
+    if (info.size) {
+      html += '<div class="manifest-line"><span>OUTPUT SIZE</span><span>' + formatBytes(info.size) + "</span></div>";
+    }
+  }
+  if (info.totalScanned === 0) {
     html += '<p class="warning-text">No messages were found. Make sure this is a valid .mbox export.</p>';
+  } else if (info.messageCount === 0) {
+    html +=
+      '<p class="warning-text">None of the ' +
+      info.totalScanned.toLocaleString() +
+      " messages in this file fell within " +
+      escapeHtml(info.periodLabel || "the selected period") +
+      ".</p>";
   }
   el.innerHTML = html;
 }
@@ -896,12 +1111,22 @@ document.getElementById("convertBtn").addEventListener("click", startConversion)
 async function startConversion() {
   const file = selectedFile;
   if (!file) return;
+
+  const period = getCurrentPeriod();
+  const validation = validatePeriod();
+  if (!validation.valid) {
+    showError(validation.message);
+    return;
+  }
+
   cancelled = false;
   setView("progress");
   resetProgressUI();
 
   const options = { includeAllHeaders: document.getElementById("includeAllHeaders").checked };
-  const outName = (file.name.replace(/\.[^/.]+$/, "") || "mbox-export") + ".txt";
+  const periodSuffix =
+    period.mode === "whole" ? "_full" : "_" + period.startVal + "_to_" + period.endVal;
+  const outName = (file.name.replace(/\.[^/.]+$/, "") || "mbox-export") + periodSuffix + ".txt";
 
   let writer = null;
   let useFSA = false;
@@ -928,7 +1153,10 @@ async function startConversion() {
   let pendingMessages = [];
   const splitter = createMboxStreamParser((raw) => pendingMessages.push(raw));
 
-  let messageCount = 0;
+  let messageCount = 0; // included (written) messages
+  let totalScanned = 0; // every message found in the mbox, in or out of period
+  let skippedOutOfRange = 0;
+  let skippedUndated = 0;
   const CHUNK_SIZE = 16 * 1024 * 1024;
   const total = file.size || 1;
   let offset = 0;
@@ -939,16 +1167,28 @@ async function startConversion() {
     while (pendingMessages.length > 0) {
       if (cancelled) throw { cancelledByUser: true };
       const raw = pendingMessages.shift();
-      messageCount++;
-      const formatted = formatMessage(raw, messageCount, options);
-      pushLogLine(recentLines, messageCount, formatted);
-      if (useFSA) {
-        setStage("write");
-        await writer.write(formatted);
+      totalScanned++;
+
+      setStage("filter");
+      const meta = extractMessageMeta(raw);
+      const included = shouldInclude(meta, period);
+
+      if (included) {
+        messageCount++;
         setStage("decode");
+        const formatted = formatMessage(raw, messageCount, options);
+        if (useFSA) {
+          setStage("write");
+          await writer.write(formatted);
+        } else {
+          outputBlobParts.push(formatted);
+        }
+      } else if (!meta.date) {
+        skippedUndated++;
       } else {
-        outputBlobParts.push(formatted);
+        skippedOutOfRange++;
       }
+      pushLogLine(recentLines, totalScanned, meta.subject, meta.date, included);
     }
   }
 
@@ -961,21 +1201,21 @@ async function startConversion() {
       splitter.feed(text);
       offset = end;
 
-      setStage("decode");
       await drainPending();
 
-      updateProgress(offset, total, messageCount, startTime, recentLines);
+      updateProgress(offset, total, messageCount, totalScanned, startTime, recentLines);
       await new Promise((r) => setTimeout(r, 0));
     }
 
     splitter.end();
     await drainPending();
-    updateProgress(total, total, messageCount, startTime, recentLines);
+    updateProgress(total, total, messageCount, totalScanned, startTime, recentLines);
 
+    const doneInfo = { messageCount, totalScanned, skippedOutOfRange, skippedUndated, filename: outName, periodLabel: period.label };
     if (useFSA) {
       setStage("write");
       await writer.close();
-      showDone({ messageCount, mode: "saved", filename: outName });
+      showDone({ ...doneInfo, mode: "saved" });
     } else {
       const blob = new Blob(outputBlobParts, { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -986,7 +1226,7 @@ async function startConversion() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      showDone({ messageCount, mode: "downloaded", filename: outName, size: blob.size });
+      showDone({ ...doneInfo, mode: "downloaded", size: blob.size });
     }
     setStage(null);
   } catch (err) {
@@ -1004,6 +1244,7 @@ async function startConversion() {
   }
 }
 
+updatePeriodUI();
 setView("ready");
 </script>
 </body>
